@@ -24,6 +24,65 @@ bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 USER_STATES = {}
 
 
+def calc_stars(views: int) -> int:
+    if views < 3000:
+        return 0
+    if views < 30000:
+        return 5
+    if views < 100000:
+        return 90
+    if views < 300000:
+        return 250
+    if views < 500000:
+        return 1700
+    if views < 1000000:
+        return 3600
+    return (views // 1_000_000) * 10_000
+
+
+RULES_TEXT = f"""📜 <b>РЕГЛАМЕНТ И ПРАВИЛА ПРОЕКТА AnMi Coin TikTok</b>
+
+Проект <b>AnMi Coin TikTok</b> — это полноценная партнерская программа и экосистема продвижения, в рамках которой авторы получают вознаграждение за органический охват роликов. Мы работаем по строгим стандартам качества, поэтому перед подачей заявки каждый участник обязан ознакомиться с регламентом и полностью его соблюдать.
+
+<b>1. Требования к видео и публикациям</b>
+  • Минимальный порог для рассмотрения заявки — <b>{MIN_VIEWS} просмотров</b>.
+  • Подать ролик на проверку необходимо в течение <b>{MAX_AGE_DAYS} дней</b> после публикации в TikTok.
+  • Видео должно быть опубликовано в открытом доступе без возрастных или региональных ограничений, мешающих проверке.
+  • Обязательно использование фирменного баннера или интеграции <b>AnMi Coin</b> (если это требуется для выбранного формата кампании).
+
+<b>2. Холд вывода средств (7 дней) и защита от AFK-фарма</b>
+  • Начисленные звезды не являются мгновенным AFK-заработком и переходят в <b>обязательный холд на 7 дней</b> с момента подтверждения заявки.
+  • Период ожидания нужен для многоступенчатой проверки: модерация убеждается, что автор не удалил ролик, не скрыл его в черновики, не сменил описание и не использовал накрутку.
+  • Для подтверждения реального участия и разблокировки вывода необходимо <b>проявить активность в игре / сыграть</b> в рамках экосистемы проекта (аккаунты с нулевой активностью рассматриваются как фермы и ботоводство).
+
+<b>3. Антифрод, накрутка и санкции</b>
+  • Строго запрещены накрутка просмотров, лайков, комментариев, репостов, а также повторная подача одного и того же видео с разных аккаунтов.
+  • Запрещено удалять, архивировать или ограничивать доступ к видео после одобрения заявки или выплаты.
+  • При выявлении нарушений администрация оставляет за собой право аннулировать начисления, списать баланс, отклонить вывод и заблокировать аккаунт в проекте без компенсации.
+
+<b>4. Официальные обновления и покупка в канале</b>
+  • Все актуальные условия, спецпредложения, акции и позиции, которые можно приобрести в рамках экосистемы, публикуются исключительно в официальном канале <b>👉 @{CHANNEL_USERNAME}</b>.
+  • Администрация не несет ответственности за сделки и договоренности, заключенные вне официальных ресурсов проекта."""
+
+
+PRICES_TEXT = f"""💰 <b>ТАРИФЫ И ВОЗНАГРАЖДЕНИЯ (ЗВЁЗДЫ)</b>
+
+Базовая сетка начислений за подтвержденные просмотры:
+  • <b>3 000 – 29 999 просмотров</b> — 5 ⭐
+  • <b>30 000 – 99 999 просмотров</b> — 90 ⭐
+  • <b>100 000 – 299 999 просмотров</b> — 250 ⭐
+  • <b>300 000 – 499 999 просмотров</b> — 1 700 ⭐
+  • <b>500 000 – 999 999 просмотров</b> — 3 600 ⭐
+  • <b>От 1 000 000 просмотров</b> — 10 000 ⭐ за каждый 1 000 000 (например, 2 000 000 = 20 000 ⭐)
+
+🛒 <b>Что можно приобрести в канале:</b>
+  • Доступ к расширенным промо-пакетам, бустам и кампаниям с повышенными условиями.
+  • Кейсы, внутриигровые бонусы, кастомные отметки и позиции из каталога партнерской программы.
+  • Приоритетную проверку заявок и специальные предложения для активных креаторов.
+
+📢 Подробности, наличие и актуальный прайс покупок — в канале <b>👉 @{CHANNEL_USERNAME}</b>."""
+
+
 def load_db():
     if not os.path.exists(DB_PATH):
         return {"users": {}, "submissions": {}, "used_urls": [], "counter": 0}
@@ -74,14 +133,21 @@ def cmd_start(message):
     bot.send_message(
         message.chat.id,
         "👋 Привет! Это <b>AnMi Coin TikTok</b> — приём нарезок от <b>3 000 просмотров</b>.\n\n"
-        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.",
+        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.\n"
+        f"Официальный канал проекта: <b>👉 @{CHANNEL_USERNAME}</b>",
         reply_markup=main_menu_kb(),
     )
 
 
 @bot.message_handler(func=lambda m: m.text == "ℹ️ Информация")
 def on_info(message):
-    bot.send_message(message.chat.id, "<b>Информация:</b>", reply_markup=info_kb())
+    bot.send_message(
+        message.chat.id,
+        "ℹ️ <b>Информация AnMi TikTok</b>\n\n"
+        f"Официальный канал проекта (новости, акции и покупки): <b>👉 @{CHANNEL_USERNAME}</b>.\n"
+        "Перед подачей заявки обязательно изучите раздел <b>«Правила»</b> — действует холд 7 дней и проверка активности в игре.",
+        reply_markup=info_kb(),
+    )
 
 
 @bot.message_handler(func=lambda m: m.text == "📂 Мои заявки")
@@ -181,6 +247,7 @@ def on_flow(message):
         db["counter"] += 1
         sub_id = db["counter"]
         user = db["users"].get(uid, {"accounts": []})
+        reward = calc_stars(state["views"])
         sub = {
             "id": sub_id,
             "user_id": uid,
@@ -189,6 +256,7 @@ def on_flow(message):
             "url": state["url"],
             "norm_url": state["norm_url"],
             "views": state["views"],
+            "reward": reward,
             "status": "pending",
             "created_at": int(time.time()),
         }
@@ -199,14 +267,14 @@ def on_flow(message):
 
         kb = types.InlineKeyboardMarkup()
         kb.row(
-            types.InlineKeyboardButton("✅ Одобрить (+10 ⭐)", callback_data=f"app_ok:{sub_id}:10"),
+            types.InlineKeyboardButton(f"✅ Одобрить (+{reward} ⭐)", callback_data=f"app_ok:{sub_id}:{reward}"),
             types.InlineKeyboardButton("❌ Отклонить", callback_data=f"app_no:{sub_id}"),
         )
         admin_text = (
             f"📥 <b>Заявка #{sub_id}</b>\n"
             f"Игрок: <code>{uid}</code> (@{sub['username']})\n"
             f"Аккаунты: {', '.join('@'+a for a in sub['accounts'])}\n"
-            f"Просмотров: <b>{sub['views']}</b>\n"
+            f"Просмотров: <b>{sub['views']}</b> (начисление: <b>{reward} ⭐</b>)\n"
             f"Ссылка: {sub['url']}"
         )
         if message.photo:
@@ -216,7 +284,11 @@ def on_flow(message):
         else:
             bot.send_message(ADMIN_CHAT_ID, admin_text, reply_markup=kb)
 
-        bot.send_message(message.chat.id, f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.")
+        bot.send_message(
+            message.chat.id,
+            f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.\n"
+            f"Предварительное начисление: <b>{reward} ⭐</b> (холд 7 дней после одобрения).",
+        )
 
 
 @bot.callback_query_handler(func=lambda c: True)
@@ -226,23 +298,10 @@ def on_cb(call):
 
     if data == "info_rules":
         bot.answer_callback_query(call.id)
-        bot.send_message(
-            call.message.chat.id,
-            f"📜 <b>Правила AnMi Coin TikTok</b>\n"
-            f"• Минимум <b>{MIN_VIEWS}</b> просмотров.\n"
-            f"• Подача до <b>{MAX_AGE_DAYS}</b> дней после публикации.\n"
-            f"• Обязателен баннер AnMi Coin (если требуется для формата).\n"
-            f"• Без накрутки, дублей и удаления ролика после выплаты.",
-        )
+        bot.send_message(call.message.chat.id, RULES_TEXT)
     elif data == "info_rates":
         bot.answer_callback_query(call.id)
-        bot.send_message(
-            call.message.chat.id,
-            "💰 <b>Расценки (базовые):</b>\n"
-            "• 3 000 – 9 999 просмотров: бонус / кейс\n"
-            "• 10 000+ просмотров: повышенный бонус\n"
-            f"Подробности в канале @{CHANNEL_USERNAME}",
-        )
+        bot.send_message(call.message.chat.id, PRICES_TEXT)
     elif data == "info_accounts":
         bot.answer_callback_query(call.id)
         db = load_db()
@@ -283,12 +342,18 @@ def on_cb(call):
             user["earned_stars"] = user.get("earned_stars", 0) + reward
             user["approved"] = user.get("approved", 0) + 1
             save_db(db)
-            bot.send_message(int(target_uid), f"✅ Заявка #{sub_id} одобрена! Начислено <b>+{reward} ⭐</b>.")
+            bot.send_message(
+                int(target_uid),
+                f"✅ Заявка #{sub_id} одобрена! Начислено <b>+{reward} ⭐</b> (холд 7 дней для проверки активности и сохранности видео).",
+            )
             bot.answer_callback_query(call.id, "Одобрено")
         else:
             sub["status"] = "rejected"
             save_db(db)
-            bot.send_message(int(target_uid), f"❌ Заявка #{sub_id} отклонена (проверь баннер, статистику или правила).")
+            bot.send_message(
+                int(target_uid),
+                f"❌ Заявка #{sub_id} отклонена (проверь баннер, статистику или правила).",
+            )
             bot.answer_callback_query(call.id, "Отклонено")
 
 
