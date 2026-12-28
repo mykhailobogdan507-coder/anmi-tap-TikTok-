@@ -25,19 +25,35 @@ USER_STATES = {}
 
 
 def calc_stars(views: int) -> int:
-    if views < 3000:
+    """
+    Комбинированный (жадный) расчёт звёзд по пакетам:
+    • 1 000 000 = 10 000 ⭐
+    •   500 000 =  3 600 ⭐
+    •   300 000 =  1 700 ⭐
+    •   100 000 =    250 ⭐
+    •    30 000 =     90 ⭐
+    •     3 000 =      5 ⭐
+    Пример: 15 000 = 5 × 3 000 = 25 ⭐
+    Пример: 503 000 = 500 000 (3 600) + 3 000 (5) = 3 605 ⭐
+    """
+    if views < MIN_VIEWS:
         return 0
-    if views < 30000:
-        return 5
-    if views < 100000:
-        return 90
-    if views < 300000:
-        return 250
-    if views < 500000:
-        return 1700
-    if views < 1000000:
-        return 3600
-    return (views // 1_000_000) * 10_000
+    remaining = views
+    total = 0
+    tiers = [
+        (1_000_000, 10_000),
+        (500_000, 3_600),
+        (300_000, 1_700),
+        (100_000, 250),
+        (30_000, 90),
+        (3_000, 5),
+    ]
+    for step_views, step_stars in tiers:
+        if remaining >= step_views:
+            count = remaining // step_views
+            total += count * step_stars
+            remaining %= step_views
+    return total
 
 
 RULES_TEXT = f"""📜 <b>РЕГЛАМЕНТ И ПРАВИЛА ПРОЕКТА AnMi Coin TikTok</b>
@@ -67,13 +83,18 @@ RULES_TEXT = f"""📜 <b>РЕГЛАМЕНТ И ПРАВИЛА ПРОЕКТА AnM
 
 PRICES_TEXT = f"""💰 <b>ТАРИФЫ И ВОЗНАГРАЖДЕНИЯ (ЗВЁЗДЫ)</b>
 
-Базовая сетка начислений за подтвержденные просмотры:
-  • <b>3 000 – 29 999 просмотров</b> — 5 ⭐
-  • <b>30 000 – 99 999 просмотров</b> — 90 ⭐
-  • <b>100 000 – 299 999 просмотров</b> — 250 ⭐
-  • <b>300 000 – 499 999 просмотров</b> — 1 700 ⭐
-  • <b>500 000 – 999 999 просмотров</b> — 3 600 ⭐
-  • <b>От 1 000 000 просмотров</b> — 10 000 ⭐ за каждый 1 000 000 (например, 2 000 000 = 20 000 ⭐)
+Оплата начисляется <b>комбинированно по пакетам просмотров</b> (все достигнутые пакеты суммируются):
+  • <b>За каждые 3 000 просмотров</b> — 5 ⭐
+  • <b>30 000 просмотров</b> — 90 ⭐
+  • <b>100 000 просмотров</b> — 250 ⭐
+  • <b>300 000 просмотров</b> — 1 700 ⭐
+  • <b>500 000 просмотров</b> — 3 600 ⭐
+  • <b>За каждый 1 000 000 просмотров</b> — 10 000 ⭐
+
+💡 <b>Примеры расчёта:</b>
+  • 15 000 просмотров = 5 × 3 000 = <b>25 ⭐</b>
+  • 503 000 просмотров = 500 000 (3 600 ⭐) + 3 000 (5 ⭐) = <b>3 605 ⭐</b>
+  • 2 000 000 просмотров = 2 × 1 000 000 = <b>20 000 ⭐</b>
 
 🛒 <b>Что можно приобрести в канале:</b>
   • Доступ к расширенным промо-пакетам, бустам и кампаниям с повышенными условиями.
@@ -132,8 +153,11 @@ def cmd_start(message):
     save_db(db)
     bot.send_message(
         message.chat.id,
-        "👋 Привет! Это <b>AnMi Coin TikTok</b> — приём нарезок от <b>3 000 просмотров</b>.\n\n"
-        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.\n"
+        "👋 Привет! Это <b>AnMi Coin TikTok</b> — приём нарезок от <b>3 000 просмотров</b>.
+
+"
+        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.
+"
         f"Официальный канал проекта: <b>👉 @{CHANNEL_USERNAME}</b>",
         reply_markup=main_menu_kb(),
     )
@@ -143,8 +167,11 @@ def cmd_start(message):
 def on_info(message):
     bot.send_message(
         message.chat.id,
-        "ℹ️ <b>Информация AnMi TikTok</b>\n\n"
-        f"Официальный канал проекта (новости, акции и покупки): <b>👉 @{CHANNEL_USERNAME}</b>.\n"
+        "ℹ️ <b>Информация AnMi TikTok</b>
+
+"
+        f"Официальный канал проекта (новости, акции и покупки): <b>👉 @{CHANNEL_USERNAME}</b>.
+"
         "Перед подачей заявки обязательно изучите раздел <b>«Правила»</b> — действует холд 7 дней и проверка активности в игре.",
         reply_markup=info_kb(),
     )
@@ -159,11 +186,13 @@ def on_my_apps(message):
     if not apps:
         bot.send_message(message.chat.id, "Заявок пока нет.")
         return
-    lines = [f"Баланс бонусов: <b>{user.get('earned_stars', 0)} ⭐</b> | Одобрено: <b>{user.get('approved', 0)}</b>\n"]
+    lines = [f"Баланс бонусов: <b>{user.get('earned_stars', 0)} ⭐</b> | Одобрено: <b>{user.get('approved', 0)}</b>
+"]
     for s in sorted(apps, key=lambda x: x["id"], reverse=True)[:10]:
         status_map = {"pending": "⏳ На проверке", "approved": "✅ Одобрено", "rejected": "❌ Отклонено"}
         lines.append(f"#{s['id']} — {s['views']} просмотров — {status_map.get(s['status'], s['status'])}")
-    bot.send_message(message.chat.id, "\n".join(lines))
+    bot.send_message(message.chat.id, "
+".join(lines))
 
 
 @bot.message_handler(func=lambda m: m.text == "📋 Подать заявку")
@@ -187,7 +216,8 @@ def on_media_upload(message):
     if message.from_user.id not in ADMINS:
         return
     file_id = message.video.file_id if message.video else message.document.file_id
-    bot.reply_to(message, f"<code>{file_id}</code>\nДобавь это в <code>BANNER_FILE_ID</code> на Render.")
+    bot.reply_to(message, f"<code>{file_id}</code>
+Добавь это в <code>BANNER_FILE_ID</code> на Render.")
 
 
 @bot.message_handler(func=lambda m: m.from_user.id in USER_STATES)
@@ -271,10 +301,14 @@ def on_flow(message):
             types.InlineKeyboardButton("❌ Отклонить", callback_data=f"app_no:{sub_id}"),
         )
         admin_text = (
-            f"📥 <b>Заявка #{sub_id}</b>\n"
-            f"Игрок: <code>{uid}</code> (@{sub['username']})\n"
-            f"Аккаунты: {', '.join('@'+a for a in sub['accounts'])}\n"
-            f"Просмотров: <b>{sub['views']}</b> (начисление: <b>{reward} ⭐</b>)\n"
+            f"📥 <b>Заявка #{sub_id}</b>
+"
+            f"Игрок: <code>{uid}</code> (@{sub['username']})
+"
+            f"Аккаунты: {', '.join('@'+a for a in sub['accounts'])}
+"
+            f"Просмотров: <b>{sub['views']}</b> (начисление: <b>{reward} ⭐</b>)
+"
             f"Ссылка: {sub['url']}"
         )
         if message.photo:
@@ -286,7 +320,8 @@ def on_flow(message):
 
         bot.send_message(
             message.chat.id,
-            f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.\n"
+            f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.
+"
             f"Предварительное начисление: <b>{reward} ⭐</b> (холд 7 дней после одобрения).",
         )
 
@@ -308,7 +343,9 @@ def on_cb(call):
         accs = db["users"].get(uid, {}).get("accounts", [])
         kb = types.InlineKeyboardMarkup()
         kb.add(types.InlineKeyboardButton("➕ Добавить аккаунт", callback_data="add_acc"))
-        txt = "Привязанные аккаунты:\n" + ("\n".join(f"• @{a}" for a in accs) if accs else "Нет")
+        txt = "Привязанные аккаунты:
+" + ("
+".join(f"• @{a}" for a in accs) if accs else "Нет")
         bot.send_message(call.message.chat.id, txt, reply_markup=kb)
     elif data == "add_acc":
         bot.answer_callback_query(call.id)
@@ -321,7 +358,12 @@ def on_cb(call):
         else:
             bot.send_message(
                 call.message.chat.id,
-                "Баннер ещё не привязан в <code>BANNER_FILE_ID</code>. Админ может отправить видео боту, чтобы получить file_id.",
+                f"🎬 <b>Скачать баннер можно здесь:</b>
+"
+                f"👉 @{CHANNEL_USERNAME}
+
+"
+                f"Перейди в наш официальный канал — там всегда доступна актуальная версия баннера.",
             )
     elif data.startswith("app_ok:") or data.startswith("app_no:"):
         if call.from_user.id not in ADMINS:
