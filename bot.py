@@ -2,6 +2,8 @@ import os
 import re
 import json
 import time
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import telebot
 from telebot import types
 
@@ -290,5 +292,22 @@ def on_cb(call):
             bot.answer_callback_query(call.id, "Відхилено")
 
 
+def start_health_server():
+    port = int(os.getenv("PORT", "10000"))
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
 if __name__ == "__main__":
+    start_health_server()
     bot.infinity_polling(skip_pending=True)
