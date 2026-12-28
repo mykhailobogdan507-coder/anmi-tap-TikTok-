@@ -153,11 +153,8 @@ def cmd_start(message):
     save_db(db)
     bot.send_message(
         message.chat.id,
-        "👋 Привет! Это <b>AnMi Coin TikTok</b> — приём нарезок от <b>3 000 просмотров</b>.
-
-"
-        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.
-"
+        "👋 Привет! Это <b>AnMi Coin TikTok</b> — приём нарезок от <b>3 000 просмотров</b>.\n\n"
+        "Перед подачей привяжи TikTok-аккаунт в разделе <b>ℹ️ Информация → Мой TikTok</b>.\n"
         f"Официальный канал проекта: <b>👉 @{CHANNEL_USERNAME}</b>",
         reply_markup=main_menu_kb(),
     )
@@ -167,11 +164,8 @@ def cmd_start(message):
 def on_info(message):
     bot.send_message(
         message.chat.id,
-        "ℹ️ <b>Информация AnMi TikTok</b>
-
-"
-        f"Официальный канал проекта (новости, акции и покупки): <b>👉 @{CHANNEL_USERNAME}</b>.
-"
+        "ℹ️ <b>Информация AnMi TikTok</b>\n\n"
+        f"Официальный канал проекта (новости, акции и покупки): <b>👉 @{CHANNEL_USERNAME}</b>.\n"
         "Перед подачей заявки обязательно изучите раздел <b>«Правила»</b> — действует холд 7 дней и проверка активности в игре.",
         reply_markup=info_kb(),
     )
@@ -186,13 +180,11 @@ def on_my_apps(message):
     if not apps:
         bot.send_message(message.chat.id, "Заявок пока нет.")
         return
-    lines = [f"Баланс бонусов: <b>{user.get('earned_stars', 0)} ⭐</b> | Одобрено: <b>{user.get('approved', 0)}</b>
-"]
+    lines = [f"Баланс бонусов: <b>{user.get('earned_stars', 0)} ⭐</b> | Одобрено: <b>{user.get('approved', 0)}</b>\n"]
     for s in sorted(apps, key=lambda x: x["id"], reverse=True)[:10]:
         status_map = {"pending": "⏳ На проверке", "approved": "✅ Одобрено", "rejected": "❌ Отклонено"}
         lines.append(f"#{s['id']} — {s['views']} просмотров — {status_map.get(s['status'], s['status'])}")
-    bot.send_message(message.chat.id, "
-".join(lines))
+    bot.send_message(message.chat.id, "\n".join(lines))
 
 
 @bot.message_handler(func=lambda m: m.text == "📋 Подать заявку")
@@ -216,8 +208,7 @@ def on_media_upload(message):
     if message.from_user.id not in ADMINS:
         return
     file_id = message.video.file_id if message.video else message.document.file_id
-    bot.reply_to(message, f"<code>{file_id}</code>
-Добавь это в <code>BANNER_FILE_ID</code> на Render.")
+    bot.reply_to(message, f"<code>{file_id}</code>\nДобавь это в <code>BANNER_FILE_ID</code> на Render.")
 
 
 @bot.message_handler(func=lambda m: m.from_user.id in USER_STATES)
@@ -301,14 +292,10 @@ def on_flow(message):
             types.InlineKeyboardButton("❌ Отклонить", callback_data=f"app_no:{sub_id}"),
         )
         admin_text = (
-            f"📥 <b>Заявка #{sub_id}</b>
-"
-            f"Игрок: <code>{uid}</code> (@{sub['username']})
-"
-            f"Аккаунты: {', '.join('@'+a for a in sub['accounts'])}
-"
-            f"Просмотров: <b>{sub['views']}</b> (начисление: <b>{reward} ⭐</b>)
-"
+            f"📥 <b>Заявка #{sub_id}</b>\n"
+            f"Игрок: <code>{uid}</code> (@{sub['username']})\n"
+            f"Аккаунты: {', '.join('@'+a for a in sub['accounts'])}\n"
+            f"Просмотров: <b>{sub['views']}</b> (начисление: <b>{reward} ⭐</b>)\n"
             f"Ссылка: {sub['url']}"
         )
         if message.photo:
@@ -320,8 +307,7 @@ def on_flow(message):
 
         bot.send_message(
             message.chat.id,
-            f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.
-"
+            f"✅ Заявка <b>#{sub_id}</b> отправлена на проверку.\n"
             f"Предварительное начисление: <b>{reward} ⭐</b> (холд 7 дней после одобрения).",
         )
 
@@ -343,9 +329,7 @@ def on_cb(call):
         accs = db["users"].get(uid, {}).get("accounts", [])
         kb = types.InlineKeyboardMarkup()
         kb.add(types.InlineKeyboardButton("➕ Добавить аккаунт", callback_data="add_acc"))
-        txt = "Привязанные аккаунты:
-" + ("
-".join(f"• @{a}" for a in accs) if accs else "Нет")
+        txt = "Привязанные аккаунты:\n" + ("\n".join(f"• @{a}" for a in accs) if accs else "Нет")
         bot.send_message(call.message.chat.id, txt, reply_markup=kb)
     elif data == "add_acc":
         bot.answer_callback_query(call.id)
@@ -358,11 +342,8 @@ def on_cb(call):
         else:
             bot.send_message(
                 call.message.chat.id,
-                f"🎬 <b>Скачать баннер можно здесь:</b>
-"
-                f"👉 @{CHANNEL_USERNAME}
-
-"
+                f"🎬 <b>Скачать баннер можно здесь:</b>\n"
+                f"👉 @{CHANNEL_USERNAME}\n\n"
                 f"Перейди в наш официальный канал — там всегда доступна актуальная версия баннера.",
             )
     elif data.startswith("app_ok:") or data.startswith("app_no:"):
